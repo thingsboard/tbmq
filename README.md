@@ -39,7 +39,47 @@ Validate your IoT fleet against our high-performance **public MQTT broker**. Vis
 > While you can monitor active sessions and throughput in real-time, configuration is locked.
 > To deploy a fully configurable cluster with administrative rights, **[Install TBMQ PE](https://tbmq.io/docs/pe/installation/)**.
 
-## 🚀 Installation options
+## 🧩 Choose your edition
+
+TBMQ comes in two editions built from the same code. Both share the MQTT handling, the authentication providers, the REST API and the web UI.
+
+<table>
+  <tr>
+    <th width="50%">TBMQ</th>
+    <th width="50%">TBMQ Lite <sup>Beta</sup></th>
+  </tr>
+  <tr>
+    <td valign="top">The clustered broker for high availability and scale.</td>
+    <td valign="top">The single-node broker for sites that fit one machine, the edge, labs and laptops.</td>
+  </tr>
+  <tr>
+    <td valign="top">🏗️ Kafka, PostgreSQL and Valkey beside one or more broker nodes</td>
+    <td valign="top">📦 One container and one data volume, no external services</td>
+  </tr>
+  <tr>
+    <td valign="top">⚡ Millions of msg/s, horizontal scaling and failover</td>
+    <td valign="top">⚡ 15,000 msg/s (in + out) on 2 CPUs and 2 GB</td>
+  </tr>
+  <tr>
+    <td valign="top">🔌 DEVICE and APPLICATION clients, HTTP, MQTT and Kafka integrations</td>
+    <td valign="top">💾 DEVICE clients, built-in backup and restore</td>
+  </tr>
+  <tr>
+    <td align="center"><a href="#tbmq"><b>Install TBMQ ➜</b></a></td>
+    <td align="center"><a href="#tbmq-lite"><b>Install TBMQ Lite ➜</b></a></td>
+  </tr>
+</table>
+
+<div align="center">
+
+[**Compare TBMQ Lite with TBMQ ➜**](https://tbmq.io/docs/lite/lite-vs-tbmq/)
+
+</div>
+
+## 🚀 Installation
+
+### TBMQ
+
 TBMQ offers flexible installation options tailored for both development and large-scale production environments:
 
 * [**Docker**](https://tbmq.io/docs/installation/cluster/docker-compose-setup/) for quick local or on-premise setups.
@@ -83,6 +123,32 @@ sysadmin
 
 Consult the full [guide](https://tbmq.io/docs/installation/docker/) for comprehensive instructions, troubleshooting guidance, and advanced configuration details.
 
+### TBMQ Lite
+
+> [!NOTE]
+> TBMQ Lite is in public beta. Configuration keys and defaults may still change before the first release.
+> Report problems as [GitHub issues](https://github.com/thingsboard/tbmq/issues) with `TBMQ Lite` in the title.
+
+TBMQ Lite runs as one container on Linux with Docker Engine (`amd64` or `arm64`), or on Windows and macOS through Docker Desktop.
+
+#### 1. Run the container
+
+```bash
+docker run -d --name tbmq-lite --restart unless-stopped \
+  -p 1883:1883 -p 8083:8083 -p 8084:8084 \
+  -v tbmq-lite:/data thingsboard/tbmq-lite:2.5.0-beta
+```
+
+Port `1883` is MQTT over TCP, `8083` serves the web UI and the REST API, and `8084` is MQTT over WebSocket. All data lives in the `tbmq-lite` volume.
+
+#### 2. Open the web UI and set a password
+
+Open `http://localhost:8083` and log in as `sysadmin@thingsboard.org` with the password `sysadmin`. The broker asks for a new password at once.
+
+To choose the password at install time instead, add `-e TBMQ_ADMIN_PASSWORD='choose-a-strong-password'` to the first `docker run`.
+
+Consult the [TBMQ Lite installation guide](https://tbmq.io/docs/lite/installation/) for Docker Compose, the data volume, health checks and upgrades.
+
 ## 💡 Getting started with TBMQ
 
 Check out our [Getting Started guide](https://tbmq.io/docs/getting-started/) to learn the basics of TBMQ. In minutes, you will learn to:
@@ -91,6 +157,8 @@ Check out our [Getting Started guide](https://tbmq.io/docs/getting-started/) to 
 * **Configure** authentication and authorization.
 * **Subscribe** to topics.
 * **Publish** messages.
+
+Running TBMQ Lite? Follow the [TBMQ Lite getting started guide](https://tbmq.io/docs/lite/getting-started/).
 
 ## 💊 Common IoT usage scenarios for TBMQ
 
@@ -124,6 +192,8 @@ Messages are routed between a single publisher and a specific subscriber through
 Acknowledging these scenarios, we intentionally designed TBMQ to be exceptionally well-suited for all three.
 
 ## ✨ Features
+
+The four cards below describe clustered TBMQ. Everything after them is available in both editions, except external system integrations.
 
 <table>
   <tr>
@@ -244,6 +314,8 @@ Keep a pulse on your IoT environment by tracking key metrics in real-time, ensur
 
 ## 🔌 External system integrations
 
+*Available in TBMQ only.*
+
 Enable smooth data transmission between IoT devices, the broker, and external platforms with a reliable and scalable solution — all without impacting core broker performance.
 
 ![External system integrations](https://img.thingsboard.io/mqtt-broker/product/integrations.webp)
@@ -268,9 +340,10 @@ Interact with your IoT devices in real-time through the WebSocket client, offeri
 
 ## 📖 REST API specification
 
-TBMQ's REST API is described by an OpenAPI 3.1 document committed to the repository and kept in sync with the code by the build:
+TBMQ's REST API is described by OpenAPI 3.1 documents, one per edition, committed to the repository and kept in sync with the code by the build:
 
 - Pinned to a release: `https://raw.githubusercontent.com/thingsboard/tbmq/<tag>/api/openapi.json` (v2.4.1 and later)
+- TBMQ Lite, pinned to a release: `https://raw.githubusercontent.com/thingsboard/tbmq/<tag>/api/openapi-lite.json` (v2.5.0 and later)
 - TBMQ 2.4.0: [openapi.json release asset](https://github.com/thingsboard/tbmq/releases/download/v2.4.0/openapi.json)
 - On a running broker: Swagger UI at `/swagger-ui/` and the raw document at `/v3/api-docs/TBMQ`
 
