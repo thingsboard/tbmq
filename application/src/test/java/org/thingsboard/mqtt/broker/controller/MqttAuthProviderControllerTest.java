@@ -90,7 +90,7 @@ public class MqttAuthProviderControllerTest extends AbstractControllerTest {
         if (isLite()) {
             // TBMQ Lite has no APPLICATION clients: the save is refused and the stored provider stays as it was
             doPost("/api/mqtt/auth/provider", mqttAuthProvider).andExpect(status().isBadRequest())
-                    .andExpect(statusReason(containsString(ClientTypeConstraint.LITE_MESSAGE)));
+                    .andExpect(statusReason(containsString(ClientTypeConstraint.liteMessage(ClientType.APPLICATION))));
             MqttAuthProvider storedMqttAuthProvider = getMqttAuthProvider(MqttAuthProviderType.JWT);
             assertThat(storedMqttAuthProvider.isEnabled()).isFalse();
             JwtMqttAuthProviderConfiguration storedConfiguration = (JwtMqttAuthProviderConfiguration) storedMqttAuthProvider.getConfiguration();

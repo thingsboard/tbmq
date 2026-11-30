@@ -46,7 +46,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Lite refuses the APPLICATION client type when MQTT client credentials or JWT and HTTP auth providers are saved, by
+ * Lite refuses every client type but DEVICE when MQTT client credentials or JWT and HTTP auth providers are saved, by
  * the REST API and by the bulk import. Data stored before the refusal existed stays usable.
  */
 public class ClientTypeRejectionLiteTest extends AbstractControllerTest {
@@ -76,7 +76,7 @@ public class ClientTypeRejectionLiteTest extends AbstractControllerTest {
     public void givenApplicationCredentials_whenSave_thenBadRequest() throws Exception {
         doPost(CREDENTIALS_URL, basicCredentials("reject-app", ClientType.APPLICATION))
                 .andExpect(status().isBadRequest())
-                .andExpect(statusReason(containsString(ClientTypeConstraint.LITE_MESSAGE)));
+                .andExpect(statusReason(containsString(ClientTypeConstraint.liteMessage(ClientType.APPLICATION))));
         assertThat(mqttClientCredentialsService.findCredentialsByName("reject-app")).isNull();
 
         names.add("reject-dev");
@@ -94,7 +94,7 @@ public class ClientTypeRejectionLiteTest extends AbstractControllerTest {
         stored.setName("stored-renamed");
         doPost(CREDENTIALS_URL, stored)
                 .andExpect(status().isBadRequest())
-                .andExpect(statusReason(containsString(ClientTypeConstraint.LITE_MESSAGE)));
+                .andExpect(statusReason(containsString(ClientTypeConstraint.liteMessage(ClientType.APPLICATION))));
         assertThat(mqttClientCredentialsService.findCredentialsByName("stored-app")).isNotNull();
 
         stored.setClientType(ClientType.DEVICE);
@@ -122,10 +122,65 @@ public class ClientTypeRejectionLiteTest extends AbstractControllerTest {
         assertThat(result.get("updated").asInt()).isZero();
         assertThat(result.get("errors").asInt()).isEqualTo(1);
         assertThat(result.get("errorsList")).hasSize(1);
-        assertThat(result.get("errorsList").get(0).asText()).startsWith("Line 3: ").endsWith(ClientTypeConstraint.LITE_MESSAGE);
+        assertThat(result.get("errorsList").get(0).asText()).startsWith("Line 3: ").endsWith(ClientTypeConstraint.liteMessage(ClientType.APPLICATION));
         assertThat(mqttClientCredentialsService.findCredentialsByName("bulk-a")).isNotNull();
         assertThat(mqttClientCredentialsService.findCredentialsByName("bulk-b")).isNull();
         assertThat(mqttClientCredentialsService.findCredentialsByName("bulk-c")).isNotNull();
+    }
+
+    @Test
+    public void givenIntegrationCredentials_whenSave_thenBadRequest_andCountsUnchanged() throws Exception {
+        JsonNode infoBefore = doGet(CREDENTIALS_URL + "/info", JsonNode.class);
+
+        doPost(CREDENTIALS_URL, basicCredentials("reject-int", ClientType.INTEGRATION))
+                .andExpect(status().isBadRequest())
+                .andExpect(statusReason(containsString("INTEGRATION clients are not supported in TBMQ Lite")));
+        assertThat(mqttClientCredentialsService.findCredentialsByName("reject-int")).isNull();
+
+        assertThat(doGet(CREDENTIALS_URL + "/info", JsonNode.class)).isEqualTo(infoBefore);
+    }
+
+    @Test
+    public void givenStoredIntegrationCredentials_whenRenamed_thenBadRequest_andWhenTypeChanged_thenSaved() throws Exception {
+        // written through the DAO, as an older store would hold it
+        MqttClientCredentials stored = credentialsDao.save(basicCredentials("stored-int", ClientType.INTEGRATION));
+        names.add("stored-int");
+        names.add("stored-int-renamed");
+
+        stored.setName("stored-int-renamed");
+        doPost(CREDENTIALS_URL, stored)
+                .andExpect(status().isBadRequest())
+                .andExpect(statusReason(containsString("INTEGRATION clients are not supported in TBMQ Lite")));
+        assertThat(mqttClientCredentialsService.findCredentialsByName("stored-int")).isNotNull();
+
+        stored.setClientType(ClientType.DEVICE);
+        MqttClientCredentials saved = doPost(CREDENTIALS_URL, stored, MqttClientCredentials.class);
+        assertThat(saved.getId()).isEqualTo(stored.getId());
+        assertThat(saved.getClientType()).isEqualTo(ClientType.DEVICE);
+        assertThat(saved.getName()).isEqualTo("stored-int-renamed");
+    }
+
+    @Test
+    public void givenCsvWithOneIntegrationRow_whenBulkImport_thenOthersImported() throws Exception {
+        names.addAll(List.of("bulk-int-a", "bulk-int-b"));
+        BulkImportRequest request = new BulkImportRequest();
+        request.setFile("name,type,clientId\nbulk-int-a,DEVICE,bulk-int-a\nbulk-int-b,INTEGRATION,bulk-int-b\n");
+        BulkImportRequest.Mapping mapping = new BulkImportRequest.Mapping();
+        mapping.setDelimiter(',');
+        mapping.setAuthRulesDelimiter(';');
+        mapping.setHeader(true);
+        mapping.setColumns(List.of(column(BulkImportColumnType.NAME), column(BulkImportColumnType.CLIENT_TYPE), column(BulkImportColumnType.CLIENT_ID)));
+        request.setMapping(mapping);
+
+        JsonNode result = doPostWithResponse(CREDENTIALS_URL + "/bulk_import", request, JsonNode.class);
+
+        assertThat(result.get("created").asInt()).isEqualTo(1);
+        assertThat(result.get("errors").asInt()).isEqualTo(1);
+        assertThat(result.get("errorsList")).singleElement()
+                .satisfies(error -> assertThat(error.asText()).startsWith("Line 3: ")
+                        .endsWith("INTEGRATION clients are not supported in TBMQ Lite"));
+        assertThat(mqttClientCredentialsService.findCredentialsByName("bulk-int-a")).isNotNull();
+        assertThat(mqttClientCredentialsService.findCredentialsByName("bulk-int-b")).isNull();
     }
 
     @Test
@@ -135,12 +190,12 @@ public class ClientTypeRejectionLiteTest extends AbstractControllerTest {
 
         configuration.setDefaultClientType(ClientType.APPLICATION);
         doPost(PROVIDER_URL, provider).andExpect(status().isBadRequest())
-                .andExpect(statusReason(containsString(ClientTypeConstraint.LITE_MESSAGE)));
+                .andExpect(statusReason(containsString(ClientTypeConstraint.liteMessage(ClientType.APPLICATION))));
 
         configuration.setDefaultClientType(ClientType.DEVICE);
         configuration.setClientTypeClaims(Map.of("role", "app"));
         doPost(PROVIDER_URL, provider).andExpect(status().isBadRequest())
-                .andExpect(statusReason(containsString(ClientTypeConstraint.LITE_MESSAGE)));
+                .andExpect(statusReason(containsString(ClientTypeConstraint.liteMessage(ClientType.APPLICATION))));
 
         configuration.setClientTypeClaims(null);
         doPost(PROVIDER_URL, provider).andExpect(status().isOk());
@@ -153,7 +208,7 @@ public class ClientTypeRejectionLiteTest extends AbstractControllerTest {
 
         configuration.setDefaultClientType(ClientType.APPLICATION);
         doPost(PROVIDER_URL, provider).andExpect(status().isBadRequest())
-                .andExpect(statusReason(containsString(ClientTypeConstraint.LITE_MESSAGE)));
+                .andExpect(statusReason(containsString(ClientTypeConstraint.liteMessage(ClientType.APPLICATION))));
 
         configuration.setDefaultClientType(ClientType.DEVICE);
         doPost(PROVIDER_URL, provider).andExpect(status().isOk());

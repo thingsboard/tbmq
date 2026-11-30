@@ -252,6 +252,54 @@ public class LiteSmokeTest {
         }
     }
 
+    @Test
+    public void anIntegrationCredentialConnectsAsDeviceAndItsPersistentSubscriptionGetsPublishes() throws Exception {
+        String clientId = "smoke-int";
+        // written through the DAO, as an older store would hold it: the service refuses INTEGRATION credentials
+        MqttClientCredentials subCredentials = credentialsDao.save(credentials(clientId, "smoke-int-user", ClientType.INTEGRATION));
+        MqttClientCredentials pubCredentials = credentialsService.saveCredentials(credentials("smoke-int-pub", "smoke-int-pub-user", ClientType.DEVICE));
+        MqttAuthProvider basicProvider = authProviderService.getAuthProviderByType(MqttAuthProviderType.MQTT_BASIC).orElseThrow();
+        boolean basicWasEnabled = basicProvider.isEnabled();
+        if (!basicWasEnabled) {
+            authProviderManagerService.enableAuthProvider(basicProvider.getId());
+        }
+        try {
+            List<MqttMessage> received = new CopyOnWriteArrayList<>();
+            MqttClient subscriber = v5Client(clientId);
+            MqttConnectionOptions persistent = new MqttConnectionOptions();
+            persistent.setCleanStart(false);
+            persistent.setSessionExpiryInterval(3600L);
+            persistent.setUserName("smoke-int-user");
+            subscriber.connect(persistent);
+            subscriber.subscribe(new MqttSubscription[]{new MqttSubscription("smoke/int/#", 1)},
+                    new IMqttMessageListener[]{(topic, message) -> received.add(message)});
+            await().atMost(TIMEOUT).until(() -> isConnected(clientId));
+
+            MqttAsyncClient publisher = new MqttAsyncClient(serverUri(), "smoke-int-pub", new MemoryPersistence());
+            clients.add(publisher);
+            MqttConnectionOptions pubOptions = cleanStart();
+            pubOptions.setUserName("smoke-int-pub-user");
+            publisher.connect(pubOptions).waitForCompletion(TIMEOUT.toMillis());
+            IMqttToken token = publisher.publish("smoke/int/q1", payload("int"), 1, false);
+            token.waitForCompletion(TIMEOUT.toMillis());
+
+            assertThat(token.getException()).isNull();
+            assertThat(token.getReasonCodes()).containsExactly(0);
+            await().atMost(TIMEOUT).until(() -> !received.isEmpty());
+            assertThat(received).singleElement().satisfies(message ->
+                    assertThat(new String(message.getPayload(), StandardCharsets.UTF_8)).isEqualTo("int"));
+            assertThat(clientSessionCache.getClientSessionInfo(clientId).getType()).isEqualTo(ClientType.DEVICE);
+            publisher.disconnect().waitForCompletion(TIMEOUT.toMillis());
+            subscriber.disconnect();
+        } finally {
+            if (!basicWasEnabled) {
+                authProviderManagerService.disableAuthProvider(basicProvider.getId());
+            }
+            credentialsService.deleteCredentials(subCredentials.getId());
+            credentialsService.deleteCredentials(pubCredentials.getId());
+        }
+    }
+
     private boolean isConnected(String clientId) {
         ClientSessionInfo info = clientSessionCache.getClientSessionInfo(clientId);
         return info != null && info.isConnected();
@@ -275,9 +323,13 @@ public class LiteSmokeTest {
     }
 
     private static MqttClientCredentials applicationCredentials(String clientId, String username) {
+        return credentials(clientId, username, ClientType.APPLICATION);
+    }
+
+    private static MqttClientCredentials credentials(String clientId, String username, ClientType clientType) {
         MqttClientCredentials credentials = new MqttClientCredentials();
         credentials.setName("smoke-" + clientId);
-        credentials.setClientType(ClientType.APPLICATION);
+        credentials.setClientType(clientType);
         credentials.setCredentialsType(ClientCredentialsType.MQTT_BASIC);
         credentials.setCredentialsId(ProtocolUtil.mixedCredentialsId(username, clientId));
         credentials.setCredentialsValue(JacksonUtil.toString(BasicMqttCredentials.newInstance(clientId, username, null, List.of(".*"))));

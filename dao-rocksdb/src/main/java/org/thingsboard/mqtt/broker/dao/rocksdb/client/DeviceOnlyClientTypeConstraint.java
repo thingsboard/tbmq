@@ -22,7 +22,7 @@ import org.thingsboard.mqtt.broker.dao.client.ClientTypeConstraint;
 import org.thingsboard.mqtt.broker.exception.DataValidationException;
 
 /**
- * The standalone edition: the APPLICATION client type is refused.
+ * The standalone edition: every client type but DEVICE is refused.
  */
 @Component
 @StandaloneComponent
@@ -30,8 +30,8 @@ public class DeviceOnlyClientTypeConstraint implements ClientTypeConstraint {
 
     @Override
     public void check(ClientType clientType) {
-        if (clientType == ClientType.APPLICATION) {
-            throw new DataValidationException(LITE_MESSAGE);
+        if (clientType != null && clientType != ClientType.DEVICE) {
+            throw new DataValidationException(ClientTypeConstraint.liteMessage(clientType));
         }
     }
 

@@ -30,17 +30,19 @@ import org.thingsboard.mqtt.broker.service.auth.ClientTypePolicy;
 public class StandaloneClientTypePolicy implements ClientTypePolicy {
 
     private final DefaultCounter applicationClientsMappedToDevice;
+    private final DefaultCounter integrationClientsMappedToDevice;
 
     public StandaloneClientTypePolicy(StatsFactory statsFactory) {
         this.applicationClientsMappedToDevice = statsFactory.createDefaultCounter(StatsType.APPLICATION_CLIENTS_MAPPED_TO_DEVICE.getPrintName());
+        this.integrationClientsMappedToDevice = statsFactory.createDefaultCounter(StatsType.INTEGRATION_CLIENTS_MAPPED_TO_DEVICE.getPrintName());
     }
 
     @Override
     public ClientType resolve(String clientId, ClientType authenticated) {
         ClientType resolved = map(authenticated);
         if (resolved != authenticated) {
-            log.warn("[{}] APPLICATION clients are not supported in TBMQ Lite; connecting as DEVICE", clientId);
-            applicationClientsMappedToDevice.increment();
+            log.warn("[{}] {} clients are not supported in TBMQ Lite; connecting as DEVICE", clientId, authenticated);
+            (authenticated == ClientType.INTEGRATION ? integrationClientsMappedToDevice : applicationClientsMappedToDevice).increment();
         }
         return resolved;
     }
@@ -50,9 +52,9 @@ public class StandaloneClientTypePolicy implements ClientTypePolicy {
         return map(authenticated);
     }
 
-    // the standalone edition has no APPLICATION persistence
+    // the standalone edition has neither APPLICATION persistence nor integrations
     private static ClientType map(ClientType authenticated) {
-        return authenticated == ClientType.APPLICATION ? ClientType.DEVICE : authenticated;
+        return authenticated == null ? null : ClientType.DEVICE;
     }
 
 }

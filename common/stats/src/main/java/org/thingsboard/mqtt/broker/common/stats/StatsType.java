@@ -85,6 +85,7 @@ public enum StatsType {
     TRIMMED_DEVICE_MSGS("trimmedDeviceMsgs"),
     UNDECODABLE_DEVICE_MSGS("undecodableDeviceMsgs"),
     APPLICATION_CLIENTS_MAPPED_TO_DEVICE("applicationClientsMappedToDevice"),
+    INTEGRATION_CLIENTS_MAPPED_TO_DEVICE("integrationClientsMappedToDevice"),
     PUBLISH_PAUSES("publishPauses"),
     PAUSED_CONNECTIONS("pausedConnections"),
     DISK_FULL_SKIPPED_STATS_WRITES("diskFullSkippedStatsWrites"),
