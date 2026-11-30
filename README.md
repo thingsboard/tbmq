@@ -129,7 +129,7 @@ Consult the full [guide](https://tbmq.io/docs/installation/docker/) for comprehe
 > TBMQ Lite is in public beta. Configuration keys and defaults may still change before the first release.
 > Report problems as [GitHub issues](https://github.com/thingsboard/tbmq/issues) with `TBMQ Lite` in the title.
 
-TBMQ Lite runs as one container on Linux with Docker Engine (`amd64` or `arm64`), or on Windows and macOS through Docker Desktop for development.
+TBMQ Lite runs as one container on Linux with Docker Engine (`amd64` or `arm64`), or on Windows and macOS through Docker Desktop.
 
 #### 1. Run the container
 
