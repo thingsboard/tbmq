@@ -223,7 +223,10 @@ public class MsgPersistenceManagerImpl implements MsgPersistenceManager {
 
     private TbQueueMsgHeaders getAppMsgHeaders(PublishMsgWithId publishMsgWithId) {
         TbQueueMsgHeaders headers = publishMsgWithId.getHeaders().copy();
-        headers.put(BrokerConstants.CREATED_TIME, BytesUtil.longToBytes(System.currentTimeMillis()));
+        // keep the time the message was received, if it came with one: the expiry is counted from it
+        if (headers.get(BrokerConstants.CREATED_TIME) == null) {
+            headers.put(BrokerConstants.CREATED_TIME, BytesUtil.longToBytes(System.currentTimeMillis()));
+        }
         return headers;
     }
 

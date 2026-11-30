@@ -22,10 +22,12 @@ import org.thingsboard.mqtt.broker.common.data.mqtt.MsgExpiryResult;
 import org.thingsboard.mqtt.broker.common.data.util.BytesUtil;
 import org.thingsboard.mqtt.broker.queue.TbQueueMsgHeaders;
 import org.thingsboard.mqtt.broker.queue.common.DefaultTbQueueMsgHeaders;
+import org.thingsboard.mqtt.broker.service.mqtt.PublishMsg;
 import org.thingsboard.mqtt.broker.service.mqtt.retain.RetainedMsg;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class MqttPropertiesUtilTest {
@@ -195,5 +197,27 @@ public class MqttPropertiesUtilTest {
         MqttProperties props = new MqttProperties();
         props.add(new MqttProperties.IntegerProperty(BrokerConstants.SESSION_EXPIRY_INTERVAL_PROP_ID, value));
         return props;
+    }
+
+    @Test
+    public void createHeaders_publishMsgWithExpiryInterval_stampsTheReceivedTime() {
+        MqttProperties properties = new MqttProperties();
+        MqttPropertiesUtil.addMsgExpiryIntervalToProps(properties, 10);
+        PublishMsg publishMsg = PublishMsg.builder().properties(properties).build();
+
+        TbQueueMsgHeaders headers = MqttPropertiesUtil.createHeaders(publishMsg, 1_000L);
+
+        assertEquals(10, BytesUtil.bytesToInteger(headers.get(BrokerConstants.MESSAGE_EXPIRY_INTERVAL)));
+        assertEquals(1_000L, BytesUtil.bytesToLong(headers.get(BrokerConstants.CREATED_TIME)));
+    }
+
+    @Test
+    public void createHeaders_publishMsgWithoutExpiryInterval_hasNoHeaders() {
+        PublishMsg publishMsg = PublishMsg.builder().properties(new MqttProperties()).build();
+
+        TbQueueMsgHeaders headers = MqttPropertiesUtil.createHeaders(publishMsg, 1_000L);
+
+        assertNull(headers.get(BrokerConstants.MESSAGE_EXPIRY_INTERVAL));
+        assertNull(headers.get(BrokerConstants.CREATED_TIME));
     }
 }

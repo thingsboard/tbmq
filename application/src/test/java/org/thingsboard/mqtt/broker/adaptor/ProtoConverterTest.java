@@ -36,6 +36,7 @@ import org.thingsboard.mqtt.broker.common.data.security.jwt.JwtMqttAuthProviderC
 import org.thingsboard.mqtt.broker.common.data.subscription.ClientTopicSubscription;
 import org.thingsboard.mqtt.broker.common.data.subscription.SubscriptionOptions;
 import org.thingsboard.mqtt.broker.common.data.subscription.TopicSubscription;
+import org.thingsboard.mqtt.broker.common.data.util.BytesUtil;
 import org.thingsboard.mqtt.broker.common.util.JacksonUtil;
 import org.thingsboard.mqtt.broker.gen.queue.BlockedClientProto;
 import org.thingsboard.mqtt.broker.gen.queue.ClientConnectInfoProto;
@@ -52,6 +53,7 @@ import org.thingsboard.mqtt.broker.gen.queue.RetainHandling;
 import org.thingsboard.mqtt.broker.gen.queue.RetainedMsgProto;
 import org.thingsboard.mqtt.broker.gen.queue.SessionInfoProto;
 import org.thingsboard.mqtt.broker.gen.queue.TopicSubscriptionProto;
+import org.thingsboard.mqtt.broker.queue.common.DefaultTbQueueMsgHeaders;
 import org.thingsboard.mqtt.broker.service.install.data.MqttAuthSettings;
 import org.thingsboard.mqtt.broker.service.mqtt.PublishMsg;
 import org.thingsboard.mqtt.broker.service.mqtt.client.blocked.data.BlockedClient;
@@ -341,6 +343,35 @@ public class ProtoConverterTest {
         assertEquals(1, retainedMsg.getQos());
         assertNotNull(retainedMsg.getProperties().getProperty(BrokerConstants.PAYLOAD_FORMAT_INDICATOR_PROP_ID));
         assertNull(retainedMsg.getProperties().getProperty(BrokerConstants.CONTENT_TYPE_PROP_ID));
+    }
+
+    @Test
+    public void givenPubMsgWithCreatedTimeHeader_whenProtoToDevicePublishMsg_thenTimeIsTheCreatedTime() {
+        DefaultTbQueueMsgHeaders headers = new DefaultTbQueueMsgHeaders();
+        headers.put(BrokerConstants.MESSAGE_EXPIRY_INTERVAL, BytesUtil.integerToBytes(1));
+        headers.put(BrokerConstants.CREATED_TIME, BytesUtil.longToBytes(1_000L));
+
+        DevicePublishMsg devicePublishMsg = ProtoConverter.protoToDevicePublishMsg("clientId", newPublishMsgProto(), headers);
+
+        // the expiry is counted from the receipt of the message, not from its arrival in the DEVICE queue
+        assertEquals(1_000L, devicePublishMsg.getTime());
+    }
+
+    @Test
+    public void givenPubMsgWithoutCreatedTimeHeader_whenProtoToDevicePublishMsg_thenTimeIsNow() {
+        long before = System.currentTimeMillis();
+        DevicePublishMsg devicePublishMsg = ProtoConverter.protoToDevicePublishMsg("clientId", newPublishMsgProto(), new DefaultTbQueueMsgHeaders());
+        long after = System.currentTimeMillis();
+
+        assertTrue(devicePublishMsg.getTime() >= before && devicePublishMsg.getTime() <= after);
+    }
+
+    private PublishMsgProto newPublishMsgProto() {
+        return PublishMsgProto.newBuilder()
+                .setTopicName("topic")
+                .setQos(1)
+                .setPayload(ByteString.copyFromUtf8("payload"))
+                .build();
     }
 
     @Test

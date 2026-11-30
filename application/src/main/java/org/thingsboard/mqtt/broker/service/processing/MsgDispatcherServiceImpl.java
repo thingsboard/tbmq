@@ -274,6 +274,6 @@ public class MsgDispatcherServiceImpl implements MsgDispatcherService {
     }
 
     private DefaultTbQueueMsgHeaders createHeaders(PublishMsg publishMsg) {
-        return MqttPropertiesUtil.createHeaders(publishMsg);
+        return MqttPropertiesUtil.createHeaders(publishMsg, System.currentTimeMillis());
     }
 }

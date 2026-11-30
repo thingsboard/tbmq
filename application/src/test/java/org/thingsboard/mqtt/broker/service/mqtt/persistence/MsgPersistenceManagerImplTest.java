@@ -24,11 +24,15 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.junit4.SpringRunner;
 import org.thingsboard.mqtt.broker.actors.client.state.ClientActorStateInfo;
+import org.thingsboard.mqtt.broker.common.data.BrokerConstants;
 import org.thingsboard.mqtt.broker.common.data.ClientInfo;
 import org.thingsboard.mqtt.broker.common.data.ClientType;
 import org.thingsboard.mqtt.broker.common.data.SessionInfo;
+import org.thingsboard.mqtt.broker.common.data.util.BytesUtil;
 import org.thingsboard.mqtt.broker.gen.queue.PublishMsgProto;
+import org.thingsboard.mqtt.broker.queue.TbQueueMsgHeaders;
 import org.thingsboard.mqtt.broker.queue.common.DefaultTbQueueMsgHeaders;
+import org.thingsboard.mqtt.broker.queue.common.TbProtoQueueMsg;
 import org.thingsboard.mqtt.broker.service.analysis.ClientLogger;
 import org.thingsboard.mqtt.broker.service.historical.stats.TbMessageStatsReportClient;
 import org.thingsboard.mqtt.broker.service.limits.RateLimitService;
@@ -52,6 +56,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -143,6 +148,52 @@ public class MsgPersistenceManagerImplTest {
 
         String lastApplicationClientId = applicationMsgQueuePublisherCaptor.getValue();
         assertEquals("appClientId4", lastApplicationClientId);
+    }
+
+    @Test
+    public void givenPubMsgWithCreatedTime_whenProcessPublishForApp_thenKeepTheCreatedTime() {
+        when(rateLimitService.isDevicePersistedMsgsLimitEnabled()).thenReturn(false);
+
+        DefaultTbQueueMsgHeaders headers = new DefaultTbQueueMsgHeaders();
+        headers.put(BrokerConstants.CREATED_TIME, BytesUtil.longToBytes(1_000L));
+        PublishMsgWithId publishMsgWithId = new PublishMsgWithId(UUID.randomUUID(), PublishMsgProto.getDefaultInstance(), headers);
+
+        msgPersistenceManager.processPublish(publishMsgWithId, appOnlySubscriptions(), mock(PublishMsgCallback.class));
+
+        // the expiry is counted from the receipt of the message, not from its arrival in the APPLICATION queue
+        assertEquals(1_000L, BytesUtil.bytesToLong(captureAppMsgHeaders().get(BrokerConstants.CREATED_TIME)));
+    }
+
+    @Test
+    public void givenPubMsgWithoutCreatedTime_whenProcessPublishForApp_thenStampNow() {
+        when(rateLimitService.isDevicePersistedMsgsLimitEnabled()).thenReturn(false);
+
+        PublishMsgWithId publishMsgWithId = new PublishMsgWithId(
+                UUID.randomUUID(), PublishMsgProto.getDefaultInstance(), new DefaultTbQueueMsgHeaders());
+
+        long before = System.currentTimeMillis();
+        msgPersistenceManager.processPublish(publishMsgWithId, appOnlySubscriptions(), mock(PublishMsgCallback.class));
+        long after = System.currentTimeMillis();
+
+        long createdTime = BytesUtil.bytesToLong(captureAppMsgHeaders().get(BrokerConstants.CREATED_TIME));
+        assertTrue(createdTime >= before && createdTime <= after);
+    }
+
+    private PersistentMsgSubscriptions appOnlySubscriptions() {
+        return new PersistentMsgSubscriptions(
+                false,
+                Collections.emptyList(),
+                List.of(createSubscription("topic1", 1, "appClientId1", ClientType.APPLICATION)),
+                Collections.emptySet(),
+                Collections.emptyList()
+        );
+    }
+
+    @SuppressWarnings("unchecked")
+    private TbQueueMsgHeaders captureAppMsgHeaders() {
+        ArgumentCaptor<TbProtoQueueMsg<PublishMsgProto>> sent = ArgumentCaptor.forClass(TbProtoQueueMsg.class);
+        verify(applicationMsgQueuePublisher).sendMsg(any(), sent.capture(), any());
+        return sent.getValue().getHeaders();
     }
 
     @Test

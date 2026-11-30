@@ -302,8 +302,17 @@ public class MqttPropertiesUtil {
      * Helpful methods
      */
 
-    public static DefaultTbQueueMsgHeaders createHeaders(PublishMsg publishMsg) {
-        return createHeaders(publishMsg.getProperties());
+    /**
+     * @return the headers of a message the Server received at {@code receivedTs}. A message with a Message Expiry Interval
+     * also carries {@code receivedTs} as its created time: the time the message waits in the Server is counted from it
+     * [MQTT-3.3.2-6], not from the time the message reaches a persistence queue.
+     */
+    public static DefaultTbQueueMsgHeaders createHeaders(PublishMsg publishMsg, long receivedTs) {
+        DefaultTbQueueMsgHeaders headers = createHeaders(publishMsg.getProperties());
+        if (headers.get(BrokerConstants.MESSAGE_EXPIRY_INTERVAL) != null) {
+            headers.put(BrokerConstants.CREATED_TIME, BytesUtil.longToBytes(receivedTs));
+        }
+        return headers;
     }
 
     public static DefaultTbQueueMsgHeaders createHeaders(DevicePublishMsg devicePublishMsg) {
