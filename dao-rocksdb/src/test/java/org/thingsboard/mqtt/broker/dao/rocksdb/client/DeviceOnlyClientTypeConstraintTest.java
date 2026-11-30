@@ -17,7 +17,6 @@ package org.thingsboard.mqtt.broker.dao.rocksdb.client;
 
 import org.junit.jupiter.api.Test;
 import org.thingsboard.mqtt.broker.common.data.ClientType;
-import org.thingsboard.mqtt.broker.dao.client.ClientTypeConstraint;
 import org.thingsboard.mqtt.broker.exception.DataValidationException;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -28,9 +27,11 @@ class DeviceOnlyClientTypeConstraintTest {
     private final DeviceOnlyClientTypeConstraint constraint = new DeviceOnlyClientTypeConstraint();
 
     @Test
-    void refusesApplicationOnly() {
+    void refusesEveryTypeButDevice() {
         assertThatThrownBy(() -> constraint.check(ClientType.APPLICATION)).isInstanceOf(DataValidationException.class)
-                .hasMessage(ClientTypeConstraint.LITE_MESSAGE);
+                .hasMessage("APPLICATION clients are not supported in TBMQ Lite");
+        assertThatThrownBy(() -> constraint.check(ClientType.INTEGRATION)).isInstanceOf(DataValidationException.class)
+                .hasMessage("INTEGRATION clients are not supported in TBMQ Lite");
         assertThatCode(() -> constraint.check(ClientType.DEVICE)).doesNotThrowAnyException();
         assertThatCode(() -> constraint.check(null)).doesNotThrowAnyException();
     }

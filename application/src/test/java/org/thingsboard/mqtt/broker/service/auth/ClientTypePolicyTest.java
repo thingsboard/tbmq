@@ -61,18 +61,21 @@ class ClientTypePolicyTest {
 
         assertThat(policy.resolve("client", ClientType.APPLICATION)).isEqualTo(ClientType.APPLICATION);
         assertThat(policy.resolve("client", ClientType.DEVICE)).isEqualTo(ClientType.DEVICE);
+        assertThat(policy.resolve("client", ClientType.INTEGRATION)).isEqualTo(ClientType.INTEGRATION);
         assertThat(policy.resolveOnReAuth("client", ClientType.APPLICATION)).isEqualTo(ClientType.APPLICATION);
         assertThat(policy.resolveOnReAuth("client", ClientType.DEVICE)).isEqualTo(ClientType.DEVICE);
     }
 
     @Test
-    void givenStandalonePolicy_whenReAuthAsApplication_thenDeviceWithoutWarnOrCount() {
+    void givenStandalonePolicy_whenReAuthAsApplicationOrIntegration_thenDeviceWithoutWarnOrCount() {
         ClientTypePolicy policy = new StandaloneClientTypePolicy(statsFactory);
 
         assertThat(policy.resolveOnReAuth("client", ClientType.APPLICATION)).isEqualTo(ClientType.DEVICE);
+        assertThat(policy.resolveOnReAuth("client", ClientType.INTEGRATION)).isEqualTo(ClientType.DEVICE);
         assertThat(policy.resolveOnReAuth("client", ClientType.DEVICE)).isEqualTo(ClientType.DEVICE);
 
         assertThat(counter()).isZero();
+        assertThat(integrationCounter()).isZero();
         assertThat(appender.list).isEmpty();
     }
 
@@ -87,6 +90,21 @@ class ClientTypePolicyTest {
             assertThat(event.getLevel()).isEqualTo(Level.WARN);
             assertThat(event.getFormattedMessage())
                     .isEqualTo("[client] APPLICATION clients are not supported in TBMQ Lite; connecting as DEVICE");
+        });
+    }
+
+    @Test
+    void givenStandalonePolicy_whenResolveIntegration_thenDeviceWithWarnAndIntegrationCounter() {
+        ClientTypePolicy policy = new StandaloneClientTypePolicy(statsFactory);
+
+        assertThat(policy.resolve("client", ClientType.INTEGRATION)).isEqualTo(ClientType.DEVICE);
+
+        assertThat(integrationCounter()).isEqualTo(1);
+        assertThat(counter()).isZero();
+        assertThat(appender.list).singleElement().satisfies(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.WARN);
+            assertThat(event.getFormattedMessage())
+                    .isEqualTo("[client] INTEGRATION clients are not supported in TBMQ Lite; connecting as DEVICE");
         });
     }
 
@@ -107,11 +125,28 @@ class ClientTypePolicyTest {
         assertThat(policy.resolve("client", ClientType.DEVICE)).isEqualTo(ClientType.DEVICE);
 
         assertThat(counter()).isZero();
+        assertThat(integrationCounter()).isZero();
+        assertThat(appender.list).isEmpty();
+    }
+
+    @Test
+    void givenStandalonePolicy_whenResolveWithoutType_thenDeviceSilentlyAndNoCount() {
+        ClientTypePolicy policy = new StandaloneClientTypePolicy(statsFactory);
+
+        assertThat(policy.resolve("client", null)).isEqualTo(ClientType.DEVICE);
+        assertThat(policy.resolveOnReAuth("client", null)).isEqualTo(ClientType.DEVICE);
+
+        assertThat(counter()).isZero();
+        assertThat(integrationCounter()).isZero();
         assertThat(appender.list).isEmpty();
     }
 
     private double counter() {
         return registry.get(StatsType.APPLICATION_CLIENTS_MAPPED_TO_DEVICE.getPrintName()).counter().count();
+    }
+
+    private double integrationCounter() {
+        return registry.get(StatsType.INTEGRATION_CLIENTS_MAPPED_TO_DEVICE.getPrintName()).counter().count();
     }
 
 }

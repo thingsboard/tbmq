@@ -30,29 +30,32 @@ import org.thingsboard.mqtt.broker.service.auth.ClientTypePolicy;
 public class StandaloneClientTypePolicy implements ClientTypePolicy {
 
     private final DefaultCounter applicationClientsMappedToDevice;
+    private final DefaultCounter integrationClientsMappedToDevice;
 
     public StandaloneClientTypePolicy(StatsFactory statsFactory) {
         this.applicationClientsMappedToDevice = statsFactory.createDefaultCounter(StatsType.APPLICATION_CLIENTS_MAPPED_TO_DEVICE.getPrintName());
+        this.integrationClientsMappedToDevice = statsFactory.createDefaultCounter(StatsType.INTEGRATION_CLIENTS_MAPPED_TO_DEVICE.getPrintName());
     }
 
     @Override
     public ClientType resolve(String clientId, ClientType authenticated) {
-        ClientType resolved = map(authenticated);
-        if (resolved != authenticated) {
-            log.warn("[{}] APPLICATION clients are not supported in TBMQ Lite; connecting as DEVICE", clientId);
-            applicationClientsMappedToDevice.increment();
+        DefaultCounter mappedCounter = switch (authenticated) {
+            case null -> null;
+            case DEVICE -> null;
+            case APPLICATION -> applicationClientsMappedToDevice;
+            case INTEGRATION -> integrationClientsMappedToDevice;
+        };
+        if (mappedCounter != null) {
+            log.warn("[{}] {} clients are not supported in TBMQ Lite; connecting as DEVICE", clientId, authenticated);
+            mappedCounter.increment();
         }
-        return resolved;
+        return ClientType.DEVICE;
     }
 
+    // the standalone edition has neither APPLICATION persistence nor integrations: every client runs as DEVICE
     @Override
     public ClientType resolveOnReAuth(String clientId, ClientType authenticated) {
-        return map(authenticated);
-    }
-
-    // the standalone edition has no APPLICATION persistence
-    private static ClientType map(ClientType authenticated) {
-        return authenticated == ClientType.APPLICATION ? ClientType.DEVICE : authenticated;
+        return ClientType.DEVICE;
     }
 
 }

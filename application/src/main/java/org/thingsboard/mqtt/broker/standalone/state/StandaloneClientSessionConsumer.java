@@ -19,6 +19,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.thingsboard.mqtt.broker.adaptor.ProtoConverter;
 import org.thingsboard.mqtt.broker.common.data.ClientSessionInfo;
+import org.thingsboard.mqtt.broker.common.data.ClientType;
 import org.thingsboard.mqtt.broker.common.util.edition.StandaloneComponent;
 import org.thingsboard.mqtt.broker.dao.store.BrokerStateStores;
 import org.thingsboard.mqtt.broker.dao.store.KeyValueStore;
@@ -43,9 +44,12 @@ import java.util.Map;
  *   Session Expiry Interval (and the administrative TTL) must count from the first restart, not from every one;</li>
  *   <li>a session stored with another service id gets the current one: the session cleanup only expires the sessions
  *   of its own service id, so a session of a previous id (a recreated container, a changed
- *   {@code standalone.service-id}) would never expire.</li>
+ *   {@code standalone.service-id}) would never expire;</li>
+ *   <li>a session stored with another client type than DEVICE (written by an older build) gets DEVICE: the standalone
+ *   edition runs every client as DEVICE, and the message dispatch takes the type from the loaded session, so an
+ *   APPLICATION or INTEGRATION session would make every matching publish fail until its client reconnects.</li>
  * </ul>
- * A session that needs neither is not rewritten. A store that cannot be written at startup is not usable, so a failed
+ * A session that needs none of these is not rewritten. A store that cannot be written at startup is not usable, so a failed
  * write-back fails the load.
  */
 @Slf4j
@@ -85,6 +89,10 @@ public class StandaloneClientSessionConsumer implements ClientSessionConsumer {
 
     private static ClientSessionInfo adjust(ClientSessionInfo session, long loadTs, String serviceId) {
         ClientSessionInfo result = session.isConnected() ? disconnectedByRestart(session, loadTs) : session;
+        if (result.getType() != ClientType.DEVICE) {
+            log.warn("[{}] Client session stored with client type {}; TBMQ Lite loads it as DEVICE", result.getClientId(), result.getType());
+            result = result.toBuilder().type(ClientType.DEVICE).build();
+        }
         return serviceId.equals(result.getServiceId()) ? result : result.toBuilder().serviceId(serviceId).build();
     }
 
