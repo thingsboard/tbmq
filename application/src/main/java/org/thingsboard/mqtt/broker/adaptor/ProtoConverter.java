@@ -35,6 +35,7 @@ import org.thingsboard.mqtt.broker.common.data.subscription.ClientTopicSubscript
 import org.thingsboard.mqtt.broker.common.data.subscription.IntegrationTopicSubscription;
 import org.thingsboard.mqtt.broker.common.data.subscription.SubscriptionOptions;
 import org.thingsboard.mqtt.broker.common.data.subscription.TopicSubscription;
+import org.thingsboard.mqtt.broker.common.data.util.BytesUtil;
 import org.thingsboard.mqtt.broker.common.data.util.StringUtils;
 import org.thingsboard.mqtt.broker.common.util.JacksonUtil;
 import org.thingsboard.mqtt.broker.gen.queue.BlockedClientProto;
@@ -250,8 +251,17 @@ public class ProtoConverter {
                 .isRetained(publishMsgProto.getRetain())
                 .packetId(BrokerConstants.BLANK_PACKET_ID)
                 .packetType(PersistedPacketType.PUBLISH)
-                .time(System.currentTimeMillis())
+                .time(getCreatedTimeOrNow(headers))
                 .build();
+    }
+
+    /**
+     * @return the time the Server received the message, from which its expiry is counted, or now for a message
+     * published without it (one without a Message Expiry Interval, or one queued by an older node)
+     */
+    private static long getCreatedTimeOrNow(TbQueueMsgHeaders headers) {
+        byte[] createdTimeBytes = headers.get(BrokerConstants.CREATED_TIME);
+        return createdTimeBytes != null ? BytesUtil.bytesToLong(createdTimeBytes) : System.currentTimeMillis();
     }
 
     public static DevicePublishMsgProto toDevicePublishMsgProto(DevicePublishMsg devicePublishMsg) {
