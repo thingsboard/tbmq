@@ -131,6 +131,7 @@ public class ClientTypeRejectionLiteTest extends AbstractControllerTest {
     @Test
     public void givenIntegrationCredentials_whenSave_thenBadRequest_andCountsUnchanged() throws Exception {
         JsonNode infoBefore = doGet(CREDENTIALS_URL + "/info", JsonNode.class);
+        names.add("reject-int");
 
         doPost(CREDENTIALS_URL, basicCredentials("reject-int", ClientType.INTEGRATION))
                 .andExpect(status().isBadRequest())

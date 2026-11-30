@@ -39,22 +39,23 @@ public class StandaloneClientTypePolicy implements ClientTypePolicy {
 
     @Override
     public ClientType resolve(String clientId, ClientType authenticated) {
-        ClientType resolved = map(authenticated);
-        if (resolved != authenticated) {
+        DefaultCounter mappedCounter = switch (authenticated) {
+            case null -> null;
+            case DEVICE -> null;
+            case APPLICATION -> applicationClientsMappedToDevice;
+            case INTEGRATION -> integrationClientsMappedToDevice;
+        };
+        if (mappedCounter != null) {
             log.warn("[{}] {} clients are not supported in TBMQ Lite; connecting as DEVICE", clientId, authenticated);
-            (authenticated == ClientType.INTEGRATION ? integrationClientsMappedToDevice : applicationClientsMappedToDevice).increment();
+            mappedCounter.increment();
         }
-        return resolved;
+        return ClientType.DEVICE;
     }
 
+    // the standalone edition has neither APPLICATION persistence nor integrations: every client runs as DEVICE
     @Override
     public ClientType resolveOnReAuth(String clientId, ClientType authenticated) {
-        return map(authenticated);
-    }
-
-    // the standalone edition has neither APPLICATION persistence nor integrations
-    private static ClientType map(ClientType authenticated) {
-        return authenticated == null ? null : ClientType.DEVICE;
+        return ClientType.DEVICE;
     }
 
 }

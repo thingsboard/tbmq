@@ -129,6 +129,18 @@ class ClientTypePolicyTest {
         assertThat(appender.list).isEmpty();
     }
 
+    @Test
+    void givenStandalonePolicy_whenResolveWithoutType_thenDeviceSilentlyAndNoCount() {
+        ClientTypePolicy policy = new StandaloneClientTypePolicy(statsFactory);
+
+        assertThat(policy.resolve("client", null)).isEqualTo(ClientType.DEVICE);
+        assertThat(policy.resolveOnReAuth("client", null)).isEqualTo(ClientType.DEVICE);
+
+        assertThat(counter()).isZero();
+        assertThat(integrationCounter()).isZero();
+        assertThat(appender.list).isEmpty();
+    }
+
     private double counter() {
         return registry.get(StatsType.APPLICATION_CLIENTS_MAPPED_TO_DEVICE.getPrintName()).counter().count();
     }
