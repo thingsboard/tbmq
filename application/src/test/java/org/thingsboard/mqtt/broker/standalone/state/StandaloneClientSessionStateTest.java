@@ -266,6 +266,24 @@ class StandaloneClientSessionStateTest {
     }
 
     @Test
+    void aSessionStoredWithAnotherClientTypeLoadsAndIsStoredBackAsDevice() throws Exception {
+        // an older build stored the type the credentials gave; the standalone edition runs every client as DEVICE
+        store.put("c1", proto(persistentSession("c1").toBuilder().type(ClientType.INTEGRATION).connected(false)
+                .disconnectedAt(12345L).serviceId(CURRENT_SERVICE_ID).build()).toByteArray());
+        store.put("c2", proto(persistentSession("c2").toBuilder().type(ClientType.APPLICATION).connected(false)
+                .disconnectedAt(12345L).serviceId(CURRENT_SERVICE_ID).build()).toByteArray());
+
+        Map<String, ClientSessionInfo> loaded = consumer.initLoad();
+
+        for (String clientId : new String[]{"c1", "c2"}) {
+            assertThat(loaded.get(clientId).getType()).isEqualTo(ClientType.DEVICE);
+            assertThat(loaded.get(clientId).getDisconnectedAt()).isEqualTo(12345L);
+            assertThat(loaded.get(clientId).isPersistent()).isTrue();
+            assertThat(decodeStored(clientId)).isEqualTo(loaded.get(clientId));
+        }
+    }
+
+    @Test
     void aSessionStoredDisconnectedWithTheCurrentServiceIdIsNotRewritten() throws Exception {
         store.put("c1", proto(persistentSession("c1").toBuilder().connected(false).disconnectedAt(12345L).serviceId(CURRENT_SERVICE_ID).build()).toByteArray());
 
