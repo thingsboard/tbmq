@@ -12,7 +12,7 @@
       "name": "Apache License Version 2.0",
       "url": "https://github.com/thingsboard/tbmq/blob/main/LICENSE"
     },
-    "version": "2.5.0"
+    "version": "2.5.0-beta"
   },
   "tags": [
     {
