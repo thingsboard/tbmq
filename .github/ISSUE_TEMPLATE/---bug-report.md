@@ -15,6 +15,7 @@ A clear and concise description of what the bug is.
 
 * Deployment: [e.g., AWS EKS using official installation [instructions](https://tbmq.io/docs/installation/cluster/aws-cluster-setup/)]
 * TBMQ version: [e.g., 1.0.0]
+* TBMQ edition: [TBMQ, TBMQ PE or TBMQ Lite]
 * OS name and version: [e.g., iOS in case of local docker-compose deployment]
 
 **Your Client Environment**
